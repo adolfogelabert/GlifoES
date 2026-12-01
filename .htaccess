@@ -3,12 +3,14 @@
 # de desarrollo de Vite y no funciona en Apache sin Node.
 DirectoryIndex dist/index.html
 
-# El HTML compilado usa rutas relativas ("./assets/..."). Como se sirve desde
-# la URL /glifoes/, aqui se reescriben internamente hacia dist/.
+# El HTML compilado usa rutas relativas ("./assets/...", "./images/...").
+# Como se sirve desde la URL /glifoes/, todo lo que no exista en la raiz del
+# proyecto se reescribe internamente hacia dist/.
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  RewriteRule ^assets/(.*)$ dist/assets/$1 [L]
-  RewriteRule ^src/assets/(.*)$ dist/src/assets/$1 [L]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule ^(.*)$ dist/$1 [L]
 </IfModule>
 
 <IfModule mod_mime.c>
