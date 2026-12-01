@@ -1,8 +1,10 @@
 name: Deploy a GitHub Pages
 
+# NOTA: solo ejecucion manual. La cuenta tiene un bloqueo de facturacion que
+# impide correr Actions; la web se publica desde la rama (carpeta docs/).
+# Cuando se resuelva la facturacion, puede volver a activarse el trigger
+# de push para publicar automaticamente en cada commit.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
