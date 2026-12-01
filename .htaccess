@@ -1,0 +1,17 @@
+# Sirve la aplicacion compilada (Vite) desde dist/ cuando se accede a
+# http://localhost/glifoes/ . El index.html de la raiz es el entrypoint
+# de desarrollo de Vite y no funciona en Apache sin Node.
+DirectoryIndex dist/index.html
+
+# El HTML compilado usa rutas relativas ("./assets/..."). Como se sirve desde
+# la URL /glifoes/, aqui se reescriben internamente hacia dist/.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^assets/(.*)$ dist/assets/$1 [L]
+  RewriteRule ^src/assets/(.*)$ dist/src/assets/$1 [L]
+</IfModule>
+
+<IfModule mod_mime.c>
+  AddType text/javascript .js .mjs
+  AddType text/css .css
+</IfModule>

@@ -1,0 +1,6 @@
+{
+  "name": "GlifoES — Localizador Tipográfico al Español",
+  "description": "Aplicación web oscura para inspeccionar, localizar y completar fuentes tipográficas (.ttf, .otf, .woff) al español con mapa de glifos, editor vectorial con líneas guía, clonación de glifos, importación SVG y exportación TTF.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
