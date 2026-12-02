@@ -9,6 +9,8 @@ import {
   ScanSearch,
 } from 'lucide-react';
 import { GlifoESLogo } from './GlifoESLogo';
+import { CaptchaField } from './CaptchaField';
+import { useAuthForm } from '../hooks/useAuthForm';
 
 interface LandingPageProps {
   onOpenEditorGuest: () => void;
@@ -21,25 +23,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenLoginModal,
   onDirectLogin,
 }) => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loginError, setLoginError] = useState('');
   const [highlightNodes, setHighlightNodes] = useState(true);
-
-  const handleEmbeddedLogin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = email.trim();
-    if (!trimmed || !trimmed.includes('@')) {
-      setLoginError('Introduce un correo electrónico válido.');
-      return;
-    }
-    if (password.trim().length < 4) {
-      setLoginError('La contraseña debe tener al menos 4 caracteres.');
-      return;
-    }
-    setLoginError('');
-    onDirectLogin(trimmed);
-  };
+  const auth = useAuthForm(onDirectLogin);
 
   return (
     <div className="min-h-screen bg-[#0B0F17] text-[#F8FAFC] flex flex-col overflow-y-auto">
@@ -439,9 +424,45 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             {/* Right column: Embedded Login Card */}
             <div className="rounded-xl border border-[#1E293B] bg-[#131A26] p-7">
-              <h3 className="text-lg font-bold text-[#F8FAFC]">Iniciar sesión</h3>
+              <h3 className="text-lg font-bold text-[#F8FAFC]">
+                {auth.mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta nueva'}
+              </h3>
 
-              <form onSubmit={handleEmbeddedLogin} className="mt-5 space-y-4">
+              {/* Tabs: Iniciar sesión | Crear cuenta */}
+              <div className="mt-4 grid grid-cols-2 gap-1 rounded-lg border border-[#1E293B] bg-[#0B0F17] p-1">
+                <button
+                  type="button"
+                  onClick={() => auth.switchMode('login')}
+                  className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
+                    auth.mode === 'login'
+                      ? 'bg-[#1C2436] text-[#F8FAFC]'
+                      : 'text-[#94A3B8] hover:text-slate-200'
+                  }`}
+                >
+                  Iniciar sesión
+                </button>
+                <button
+                  type="button"
+                  onClick={() => auth.switchMode('register')}
+                  className={`rounded-md py-1.5 text-xs font-medium transition-colors ${
+                    auth.mode === 'register'
+                      ? 'bg-[#1C2436] text-[#F8FAFC]'
+                      : 'text-[#94A3B8] hover:text-slate-200'
+                  }`}
+                >
+                  Crear cuenta nueva
+                </button>
+              </div>
+
+              {!auth.firebaseReady && (
+                <p className="mt-4 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-200">
+                  Firebase Auth no está configurado (valores placeholder en
+                  <span className="font-mono"> src/config/integrations.ts</span>). Puedes continuar
+                  en modo invitado mientras tanto.
+                </p>
+              )}
+
+              <form onSubmit={auth.submit} className="mt-5 space-y-4">
                 <div>
                   <label
                     htmlFor="landing-email"
@@ -452,39 +473,86 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <input
                     id="landing-email"
                     type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nombre@estudio.es"
+                    value={auth.email}
+                    onChange={(e) => auth.setEmail(e.target.value)}
+                    placeholder="usuario@correo.com"
+                    autoComplete="email"
                     className="w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder-slate-500 focus:border-[#3B82F6] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="landing-pass"
-                    className="block text-xs font-medium text-[#94A3B8] mb-1.5"
-                  >
-                    Contraseña
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="landing-pass"
+                      className="text-xs font-medium text-[#94A3B8]"
+                    >
+                      Contraseña
+                    </label>
+                    {auth.mode === 'login' && (
+                      <button
+                        type="button"
+                        onClick={auth.requestReset}
+                        className="text-xs font-medium text-[#3B82F6] hover:text-blue-400 transition-colors"
+                      >
+                        ¿Olvidaste tu contraseña?
+                      </button>
+                    )}
+                  </div>
                   <input
                     id="landing-pass"
                     type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    value={auth.password}
+                    onChange={(e) => auth.setPassword(e.target.value)}
                     placeholder="••••••••••••"
+                    autoComplete={auth.mode === 'login' ? 'current-password' : 'new-password'}
                     className="w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder-slate-500 focus:border-[#3B82F6] focus:outline-none"
                   />
                 </div>
 
-                {loginError && (
-                  <p className="text-xs text-red-400">{loginError}</p>
+                {auth.mode === 'register' && (
+                  <div>
+                    <label
+                      htmlFor="landing-pass-confirm"
+                      className="block text-xs font-medium text-[#94A3B8] mb-1.5"
+                    >
+                      Repite la contraseña
+                    </label>
+                    <input
+                      id="landing-pass-confirm"
+                      type="password"
+                      value={auth.confirmPassword}
+                      onChange={(e) => auth.setConfirmPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      autoComplete="new-password"
+                      className="w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-3.5 py-2.5 text-sm text-[#F8FAFC] placeholder-slate-500 focus:border-[#3B82F6] focus:outline-none"
+                    />
+                  </div>
                 )}
+
+                <CaptchaField
+                  challenge={auth.challenge}
+                  value={auth.captchaAnswer}
+                  onValueChange={auth.setCaptchaAnswer}
+                  onRefresh={auth.refreshCaptcha}
+                  honeypotValue={auth.honeypot}
+                  onHoneypotChange={auth.setHoneypot}
+                  idPrefix="landing"
+                />
+
+                {auth.error && <p className="text-xs text-red-400">{auth.error}</p>}
+                {auth.notice && <p className="text-xs text-emerald-400">{auth.notice}</p>}
 
                 <button
                   type="submit"
-                  className="w-full rounded-lg bg-[#2563EB] py-2.5 text-sm font-semibold text-white hover:bg-[#3B82F6] transition-colors"
+                  disabled={auth.busy}
+                  className="w-full rounded-lg bg-[#2563EB] py-2.5 text-sm font-semibold text-white hover:bg-[#3B82F6] transition-colors disabled:opacity-50"
                 >
-                  Entrar
+                  {auth.busy
+                    ? 'Procesando...'
+                    : auth.mode === 'login'
+                      ? 'Entrar'
+                      : 'Crear mi cuenta'}
                 </button>
               </form>
 

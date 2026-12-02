@@ -31,6 +31,18 @@ import {
   SPANISH_ESSENTIAL_CHARS,
 } from './utils/spanishChars';
 import { parseSvgToFontCommands } from './utils/svgToPath';
+import {
+  deleteFontProject,
+  getFontProject,
+  listFontProjects,
+  saveFontProject,
+  saveSupportTicket,
+  signOutUser,
+  subscribeAuth,
+  type CloudProjectSummary,
+} from './lib/firebase';
+import { IntegrationNotConfiguredError } from './lib/firebase';
+import { sendSupportTicketEmail } from './lib/emailjs';
 import { LandingPage } from './components/LandingPage';
 import { LoginModal } from './components/LoginModal';
 import { TopBar, StudioTab } from './components/TopBar';
@@ -39,6 +51,7 @@ import { GlyphCanvas } from './components/GlyphCanvas';
 import { GlyphInspector } from './components/GlyphInspector';
 import { SvgTraceTab } from './components/SvgTraceTab';
 import { FontSettingsModal } from './components/FontSettingsModal';
+import { ProjectsPanel } from './components/ProjectsPanel';
 import { SupportTicketItem, SupportTicketModal } from './components/SupportTicketModal';
 
 interface ToastState {
@@ -56,6 +69,13 @@ export default function App() {
   const [isLoginOpen, setIsLoginOpen] = useState<boolean>(false);
   const [isSupportOpen, setIsSupportOpen] = useState<boolean>(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
+
+  // Cloud projects (Firebase Firestore) state
+  const [isProjectsOpen, setIsProjectsOpen] = useState<boolean>(false);
+  const [cloudProjects, setCloudProjects] = useState<CloudProjectSummary[]>([]);
+  const [isLoadingProjects, setIsLoadingProjects] = useState<boolean>(false);
+  const [isSavingProject, setIsSavingProject] = useState<boolean>(false);
 
   // Support tickets state
   const [tickets, setTickets] = useState<SupportTicketItem[]>([
@@ -271,12 +291,47 @@ export default function App() {
     [showToast]
   );
 
+  // Firebase Auth session listener (email + uid of the logged user)
+  useEffect(() => {
+    let active = true;
+    let unsubscribe: (() => void) | null = null;
+
+    subscribeAuth((user) => {
+      if (!active) return;
+      setUserEmail(user ? user.email : null);
+      setUserId(user ? user.uid : null);
+    }).then((unsub) => {
+      if (active) {
+        unsubscribe = unsub;
+      } else {
+        unsub();
+      }
+    });
+
+    return () => {
+      active = false;
+      if (unsubscribe) unsubscribe();
+    };
+  }, []);
+
+  // Personalización del nombre de la fuente (tabla `name` en la exportación)
+  const handleRenameFont = useCallback(
+    (nextName: string) => {
+      setFont((prev) => ({ ...prev, familyName: nextName }));
+      showToast(
+        `Nombre de la fuente actualizado a "${nextName}". Se aplicará a la tabla name y al archivo .ttf.`,
+        'success'
+      );
+    },
+    [showToast]
+  );
+
   const handleDownloadTtf = useCallback(() => {
     setIsExporting(true);
     try {
       const effective = commitPendingTransform();
-      downloadTtfFile(effective);
-      showToast(`Fuente compilada y descargada como ${effective.familyName}-ES.ttf`, 'success');
+      const fileName = downloadTtfFile(effective);
+      showToast(`Fuente compilada y descargada como ${fileName}`, 'success');
     } catch (err) {
       console.error(err);
       showToast('Error al compilar el archivo .ttf. Revisa los trazados.', 'error');
@@ -783,7 +838,7 @@ export default function App() {
     [showToast]
   );
 
-  // Support ticket submission
+  // Support ticket submission (local list + EmailJS email + Firestore record)
   const handleSubmitTicket = useCallback(
     (payload: {
       category: string;
@@ -804,10 +859,180 @@ export default function App() {
         ...prev,
       ]);
       showToast(`Ticket ${code} enviado al soporte de GlifoES.`, 'success');
+
+      // EmailJS (correo al equipo de soporte) — no bloquea la interfaz
+      sendSupportTicketEmail({
+        ticketCode: code,
+        email: payload.email,
+        category: payload.category,
+        priority: payload.priority,
+        subject: payload.subject,
+        description: payload.description,
+        attachmentName: payload.attachmentName,
+      })
+        .then(() => {
+          showToast(`Correo de soporte enviado para el ticket ${code}.`, 'info');
+        })
+        .catch((err) => {
+          if (err instanceof IntegrationNotConfiguredError) {
+            showToast(
+              'Ticket registrado. EmailJS no está configurado: el correo no se ha enviado.',
+              'info'
+            );
+          } else {
+            console.error(err);
+            showToast(
+              'Ticket registrado, pero no se pudo enviar el correo de soporte.',
+              'error'
+            );
+          }
+        });
+
+      // Firestore (registro del ticket) — no bloquea la interfaz
+      saveSupportTicket({
+        code,
+        category: payload.category,
+        priority: payload.priority,
+        email: payload.email,
+        subject: payload.subject,
+        description: payload.description,
+        attachmentName: payload.attachmentName,
+        uid: userId,
+      })
+        .then(() => {
+          showToast(`Ticket ${code} registrado en Firestore.`, 'info');
+        })
+        .catch((err) => {
+          if (err instanceof IntegrationNotConfiguredError) {
+            showToast(
+              'Firebase no está configurado: el ticket no se ha registrado en la nube.',
+              'info'
+            );
+          } else {
+            console.error(err);
+            showToast('No se pudo registrar el ticket en Firestore.', 'error');
+          }
+        });
+
       return code;
+    },
+    [showToast, userId]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Cloud projects (Firebase Firestore: colección "proyectos_fuentes")
+  // ---------------------------------------------------------------------------
+
+  const refreshCloudProjects = useCallback(async () => {
+    if (!userId) return;
+    setIsLoadingProjects(true);
+    try {
+      const list = await listFontProjects(userId);
+      setCloudProjects(list);
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        setCloudProjects([]);
+      } else {
+        console.error(err);
+        showToast('No se pudieron cargar los proyectos de la nube.', 'error');
+      }
+    } finally {
+      setIsLoadingProjects(false);
+    }
+  }, [userId, showToast]);
+
+  const handleOpenProjects = useCallback(() => {
+    setIsProjectsOpen(true);
+    refreshCloudProjects();
+  }, [refreshCloudProjects]);
+
+  const handleSaveProject = useCallback(async () => {
+    if (!userId) {
+      showToast('Inicia sesión para guardar proyectos en la nube.', 'error');
+      setIsLoginOpen(true);
+      return;
+    }
+    setIsSavingProject(true);
+    try {
+      const effective = commitPendingTransform();
+      await saveFontProject(userId, effective);
+      showToast(`Proyecto "${effective.familyName}" guardado en la nube.`, 'success');
+      refreshCloudProjects();
+    } catch (err) {
+      if (err instanceof IntegrationNotConfiguredError) {
+        showToast(
+          'Firebase no está configurado (src/config/integrations.ts): no se pudo guardar en la nube.',
+          'error'
+        );
+      } else {
+        console.error(err);
+        showToast('No se pudo guardar el proyecto en la nube.', 'error');
+      }
+    } finally {
+      setIsSavingProject(false);
+    }
+  }, [userId, commitPendingTransform, showToast, refreshCloudProjects]);
+
+  const handleLoadProject = useCallback(
+    async (projectId: string) => {
+      try {
+        const loaded = await getFontProject(projectId);
+        if (!loaded || !Array.isArray(loaded.glyphs) || loaded.glyphs.length === 0) {
+          showToast('No se pudo recuperar el proyecto guardado.', 'error');
+          return;
+        }
+        setFont(loaded);
+        setUndoStack([]);
+        setRedoStack([]);
+        setTransform(DEFAULT_TRANSFORM);
+        setTransformScope('all');
+        const firstMissing = SPANISH_ESSENTIAL_CHARS.map((s) =>
+          loaded.glyphs.find((g) => g.unicode === s.unicode)
+        ).find((g) => g && g.commands.length === 0);
+        const nextSelected = firstMissing ?? loaded.glyphs[1] ?? loaded.glyphs[0];
+        if (nextSelected) setSelectedGlyphId(nextSelected.id);
+        setIsProjectsOpen(false);
+        showToast(`Proyecto "${loaded.familyName}" cargado desde la nube.`, 'success');
+      } catch (err) {
+        if (err instanceof IntegrationNotConfiguredError) {
+          showToast(
+            'Firebase no está configurado (src/config/integrations.ts): no se pudo cargar.',
+            'error'
+          );
+        } else {
+          console.error(err);
+          showToast('No se pudo cargar el proyecto desde la nube.', 'error');
+        }
+      }
     },
     [showToast]
   );
+
+  const handleDeleteProject = useCallback(
+    async (projectId: string) => {
+      try {
+        await deleteFontProject(projectId);
+        setCloudProjects((prev) => prev.filter((p) => p.id !== projectId));
+        showToast('Proyecto eliminado de la nube.', 'success');
+      } catch (err) {
+        if (err instanceof IntegrationNotConfiguredError) {
+          showToast('Firebase no está configurado: no se pudo eliminar.', 'error');
+        } else {
+          console.error(err);
+          showToast('No se pudo eliminar el proyecto.', 'error');
+        }
+      }
+    },
+    [showToast]
+  );
+
+  const handleLogout = useCallback(async () => {
+    await signOutUser();
+    setUserEmail(null);
+    setUserId(null);
+    setCloudProjects([]);
+    showToast('Sesión cerrada.', 'info');
+  }, [showToast]);
 
   // Keyboard shortcuts in Studio Editor tab
   useEffect(() => {
@@ -938,6 +1163,11 @@ export default function App() {
               setActiveView('landing');
             }}
             onOpenLogin={() => setIsLoginOpen(true)}
+            onLogout={handleLogout}
+            onRenameFont={handleRenameFont}
+            onSaveProject={handleSaveProject}
+            onOpenProjects={handleOpenProjects}
+            isSavingProject={isSavingProject}
             onUploadFile={handleUploadFontFile}
             onDownloadTtf={handleDownloadTtf}
             isExporting={isExporting}
@@ -1076,6 +1306,17 @@ export default function App() {
           onUnicodeFormatChange={setUnicodeFormat}
           onUpdateFontMeta={handleUpdateFontMeta}
           onClose={() => setIsSettingsOpen(false)}
+        />
+      )}
+
+      {/* Cloud Projects Panel ("Mis proyectos") */}
+      {isProjectsOpen && (
+        <ProjectsPanel
+          projects={cloudProjects}
+          isLoading={isLoadingProjects}
+          onLoad={handleLoadProject}
+          onDelete={handleDeleteProject}
+          onClose={() => setIsProjectsOpen(false)}
         />
       )}
 

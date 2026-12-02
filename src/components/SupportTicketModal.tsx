@@ -31,7 +31,7 @@ export const SupportTicketModal: React.FC<SupportTicketModalProps> = ({
   const fileRef = useRef<HTMLInputElement>(null);
   const [category, setCategory] = useState('Carga o exportación .ttf/.otf/.woff');
   const [priority, setPriority] = useState('Normal');
-  const [email, setEmail] = useState(defaultEmail || 'tipografia@estudio.es');
+  const [email, setEmail] = useState(defaultEmail || '');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [attachmentName, setAttachmentName] = useState<string | null>(null);
@@ -160,7 +160,7 @@ export const SupportTicketModal: React.FC<SupportTicketModalProps> = ({
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="tipografia@estudio.es"
+                placeholder="usuario@correo.com"
                 className="w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] px-3 py-2 text-xs text-[#F8FAFC] placeholder-slate-500 focus:border-[#3B82F6] focus:outline-none"
               />
             </div>

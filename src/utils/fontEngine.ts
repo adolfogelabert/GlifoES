@@ -242,6 +242,19 @@ function sanitizePostScriptName(input: string, fallback: string): string {
 }
 
 /**
+ * Sanitiza el nombre de familia para la tabla `name`: conserva espacios
+ * (válidos en fontFamily/fullName) pero elimina caracteres problemáticos.
+ */
+function sanitizeFontFamilyName(input: string, fallback: string): string {
+  const cleaned = (input || '')
+    .replace(/[^\x20-\x7E]/g, '')
+    .replace(/[[\](){}<>/%]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.length > 0 ? cleaned.slice(0, 48) : fallback;
+}
+
+/**
  * Rebuilds a standards-compliant OpenType/TTF ArrayBuffer via opentype.js
  * suitable for both live @font-face rendering and .ttf download.
  */
@@ -291,12 +304,17 @@ export function buildFontArrayBuffer(editableFont: EditableFont, overrideFamilyN
     );
   }
 
-  const familyName = sanitizePostScriptName(overrideFamilyName || editableFont.familyName, 'GlifoESFont');
+  const familyName = sanitizeFontFamilyName(overrideFamilyName || editableFont.familyName, 'GlifoESFont');
   const styleName = sanitizePostScriptName(editableFont.styleName, 'Regular');
+  // Tabla `name`: fullName legible y postScriptName sin espacios (requisito OpenType)
+  const fullName = `${familyName} ${styleName}`.trim();
+  const postScriptName = `${familyName}-${styleName}`.replace(/\s+/g, '') || 'GlifoESFont-Regular';
 
   const font = new opentype.Font({
     familyName,
     styleName,
+    fullName,
+    postScriptName,
     unitsPerEm: Math.max(16, Math.round(metrics.unitsPerEm || 1000)),
     ascender: Math.round(metrics.ascender || 800),
     descender: Math.min(0, Math.round(metrics.descender || -200)),
@@ -306,19 +324,28 @@ export function buildFontArrayBuffer(editableFont: EditableFont, overrideFamilyN
   return font.toArrayBuffer();
 }
 
-export function downloadTtfFile(editableFont: EditableFont): void {
-  const buffer = buildFontArrayBuffer(editableFont);
-  const blob = new Blob([buffer], { type: 'font/ttf' });
-  const url = URL.createObjectURL(blob);
+/** Devuelve el nombre de archivo .ttf según el nombre personalizado de la fuente. */
+export function buildTtfFileName(editableFont: EditableFont): string {
   const baseName = (editableFont.familyName || 'fuente')
     .trim()
     .replace(/\s+/g, '-')
     .replace(/[^a-zA-Z0-9_-]/g, '');
+  const safe = baseName || 'fuente';
+  // Si el usuario ya personalizó el nombre con sufijo -ES, se respeta tal cual.
+  return /-es$/i.test(safe) ? `${safe}.ttf` : `${safe}-ES.ttf`;
+}
+
+export function downloadTtfFile(editableFont: EditableFont): string {
+  const buffer = buildFontArrayBuffer(editableFont);
+  const blob = new Blob([buffer], { type: 'font/ttf' });
+  const url = URL.createObjectURL(blob);
+  const fileName = buildTtfFileName(editableFont);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `${baseName || 'fuente'}-ES.ttf`;
+  a.download = fileName;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+  return fileName;
 }
