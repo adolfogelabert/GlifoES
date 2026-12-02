@@ -16,9 +16,9 @@ export const firebaseConfig = {
 };
 
 export const EMAILJS_CONFIG = {
-  PUBLIC_KEY: 'TU_EMAILJS_PUBLIC_KEY',
-  SERVICE_ID: 'TU_EMAILJS_SERVICE_ID',
-  TEMPLATE_ID: 'TU_EMAILJS_TEMPLATE_ID',
+  PUBLIC_KEY: 'N45YrIfKASGWRDuIN',
+  SERVICE_ID: 'service_6btju5l',
+  TEMPLATE_ID: 'template_m7tvt8e',
 };
 
 const isPlaceholder = (value: string): boolean =>
