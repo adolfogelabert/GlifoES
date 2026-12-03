@@ -108,7 +108,7 @@ export function useAuthForm(onSuccess: (email: string) => void): AuthFormState {
       } catch (err) {
         const msg =
           err instanceof IntegrationNotConfiguredError
-            ? 'La autenticación con Firebase aún no está configurada. Edita src/config/integrations.ts o continúa en modo invitado.'
+            ? 'La autenticación con Firebase aún no está configurada. Edita src/config/integrations.ts. El acceso al editor requiere iniciar sesión.'
             : err instanceof Error
               ? err.message
               : 'No se pudo completar la operación.';

@@ -33,6 +33,7 @@ import {
 import { parseSvgToFontCommands } from './utils/svgToPath';
 import {
   deleteFontProject,
+  getCurrentUser,
   getFontProject,
   listFontProjects,
   saveFontProject,
@@ -62,6 +63,9 @@ interface ToastState {
 
 const MAX_HISTORY = 40;
 
+/** Aviso obligatorio cuando se intenta acceder al editor sin sesión. */
+const ACCESS_NOTICE = 'Debes iniciar sesión o registrarte para acceder al panel de GlifoES';
+
 export default function App() {
   // Multi-view SPA navigation state
   const [activeView, setActiveView] = useState<'landing' | 'studio'>('landing');
@@ -70,6 +74,10 @@ export default function App() {
   const [isSupportOpen, setIsSupportOpen] = useState<boolean>(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  /** true tras el primer callback de onAuthStateChanged (estado de sesión resuelto). */
+  const [authChecked, setAuthChecked] = useState<boolean>(false);
+  /** Aviso a mostrar en el modal de acceso (ej. intento de acceso sin sesión). */
+  const [loginNotice, setLoginNotice] = useState<string | null>(null);
 
   // Cloud projects (Firebase Firestore) state
   const [isProjectsOpen, setIsProjectsOpen] = useState<boolean>(false);
@@ -291,7 +299,7 @@ export default function App() {
     [showToast]
   );
 
-  // Firebase Auth session listener (email + uid of the logged user)
+  // Firebase Auth session listener — ÚNICA llave de acceso al Estudio
   useEffect(() => {
     let active = true;
     let unsubscribe: (() => void) | null = null;
@@ -300,6 +308,7 @@ export default function App() {
       if (!active) return;
       setUserEmail(user ? user.email : null);
       setUserId(user ? user.uid : null);
+      setAuthChecked(true);
     }).then((unsub) => {
       if (active) {
         unsubscribe = unsub;
@@ -313,6 +322,31 @@ export default function App() {
       if (unsubscribe) unsubscribe();
     };
   }, []);
+
+  // Guardia de sesión: el Estudio NUNCA se renderiza sin sesión activa.
+  // Si se pierde la sesión (logout, token caducado), se fuerza el retorno a la
+  // Landing y se abre el modal de acceso con el aviso obligatorio.
+  useEffect(() => {
+    if (activeView === 'studio' && authChecked && !userId) {
+      setActiveView('landing');
+      setLoginNotice(ACCESS_NOTICE);
+      setIsLoginOpen(true);
+    }
+  }, [activeView, authChecked, userId]);
+
+  // Portero de acceso: los botones de edición de la Landing solo abren el
+  // Estudio con sesión válida; en caso contrario abren el modal de acceso.
+  const handleOpenEditor = useCallback(async () => {
+    const user = userId ? { uid: userId, email: userEmail } : await getCurrentUser();
+    if (!user) {
+      setLoginNotice(ACCESS_NOTICE);
+      setIsLoginOpen(true);
+      return;
+    }
+    setLoginNotice(null);
+    setActiveView('studio');
+    setActiveTab('editor');
+  }, [userId, userEmail]);
 
   // Personalización del nombre de la fuente (tabla `name` en la exportación)
   const handleRenameFont = useCallback(
@@ -1129,13 +1163,14 @@ export default function App() {
     <>
       {activeView === 'landing' ? (
         <LandingPage
-          onOpenEditorGuest={() => {
-            setActiveView('studio');
-            setActiveTab('editor');
+          onOpenEditor={handleOpenEditor}
+          onOpenLoginModal={() => {
+            setLoginNotice(null);
+            setIsLoginOpen(true);
           }}
-          onOpenLoginModal={() => setIsLoginOpen(true)}
           onDirectLogin={(email) => {
             setUserEmail(email);
+            setLoginNotice(null);
             setActiveView('studio');
             setActiveTab('editor');
             showToast(`Sesión iniciada como ${email}.`, 'success');
@@ -1280,21 +1315,22 @@ export default function App() {
         </div>
       )}
 
-      {/* Vista 2: Modal de Acceso ("Acceder a GlifoES") */}
+      {/* Vista 2: Modal de Acceso ("Acceder a GlifoES") — obligatorio para el editor */}
       {isLoginOpen && (
         <LoginModal
+          notice={loginNotice}
           onLoginSuccess={(email) => {
             setUserEmail(email);
+            setLoginNotice(null);
             setIsLoginOpen(false);
             setActiveView('studio');
+            setActiveTab('editor');
             showToast(`Bienvenido a GlifoES, ${email}`, 'success');
           }}
-          onContinueGuest={() => {
+          onClose={() => {
             setIsLoginOpen(false);
-            setActiveView('studio');
-            showToast('Modo invitado activado.', 'info');
+            setLoginNotice(null);
           }}
-          onClose={() => setIsLoginOpen(false)}
         />
       )}
 

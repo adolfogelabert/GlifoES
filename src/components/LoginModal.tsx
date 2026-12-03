@@ -6,14 +6,14 @@ import { useAuthForm } from '../hooks/useAuthForm';
 
 interface LoginModalProps {
   onLoginSuccess: (email: string, remember: boolean) => void;
-  onContinueGuest: () => void;
   onClose: () => void;
+  notice?: string | null;
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({
   onLoginSuccess,
-  onContinueGuest,
   onClose,
+  notice,
 }) => {
   const [showPassword, setShowPassword] = React.useState(false);
   const [keepSignedIn, setKeepSignedIn] = React.useState(true);
@@ -80,8 +80,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
         {!auth.firebaseReady && (
           <p className="mt-4 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-200">
             Firebase Auth no está configurado (valores placeholder en
-            <span className="font-mono"> src/config/integrations.ts</span>). Puedes continuar en
-            modo invitado mientras tanto.
+            <span className="font-mono"> src/config/integrations.ts</span>). El acceso al editor
+            requiere iniciar sesión con una cuenta válida.
+          </p>
+        )}
+
+        {notice && (
+          <p className="mt-4 rounded-lg border border-blue-500/40 bg-blue-950/40 px-3.5 py-2.5 text-xs font-medium text-blue-200">
+            {notice}
           </p>
         )}
 
@@ -212,13 +218,6 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   {auth.busy ? 'Creando cuenta...' : 'Crear mi cuenta'}
                 </>
               )}
-            </button>
-            <button
-              type="button"
-              onClick={onContinueGuest}
-              className="w-full rounded-lg border border-[#1E293B] bg-[#0B0F17] py-2.5 text-sm font-medium text-slate-200 hover:border-slate-600 hover:bg-slate-800/70 transition-colors"
-            >
-              Continuar en modo invitado
             </button>
           </div>
         </form>

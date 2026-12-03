@@ -13,13 +13,13 @@ import { CaptchaField } from './CaptchaField';
 import { useAuthForm } from '../hooks/useAuthForm';
 
 interface LandingPageProps {
-  onOpenEditorGuest: () => void;
+  onOpenEditor: () => void;
   onOpenLoginModal: () => void;
   onDirectLogin: (email: string) => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
-  onOpenEditorGuest,
+  onOpenEditor,
   onOpenLoginModal,
   onDirectLogin,
 }) => {
@@ -66,7 +66,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </button>
             <button
               type="button"
-              onClick={onOpenEditorGuest}
+              onClick={onOpenEditor}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3B82F6] transition-colors whitespace-nowrap shrink-0"
             >
               Abrir Editor
@@ -102,7 +102,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3.5">
             <button
               type="button"
-              onClick={onOpenEditorGuest}
+              onClick={onOpenEditor}
               className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-6 py-3 text-sm font-semibold text-white hover:bg-[#3B82F6] transition-colors whitespace-nowrap"
             >
               <Pencil className="h-4 w-4" />
@@ -110,11 +110,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </button>
             <button
               type="button"
-              onClick={onOpenEditorGuest}
+              onClick={onOpenLoginModal}
               className="inline-flex items-center gap-2 rounded-lg border border-[#1E293B] bg-[#131A26] px-6 py-3 text-sm font-medium text-[#F8FAFC] hover:border-slate-600 hover:bg-slate-800/80 transition-colors whitespace-nowrap"
             >
               <Play className="h-3.5 w-3.5 text-cyan-400" />
-              Probar modo invitado
+              Iniciar sesión
             </button>
           </div>
 
@@ -158,7 +158,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             {/* Interactive SVG Glyph Preview of "ñ" */}
             <div
-              onClick={onOpenEditorGuest}
+              onClick={onOpenEditor}
               title="Haz clic para abrir el editor real con DemoSans"
               className="relative cursor-pointer bg-[#0B0F17] p-4 sm:p-6 group"
             >
@@ -457,8 +457,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {!auth.firebaseReady && (
                 <p className="mt-4 rounded-lg border border-amber-500/40 bg-amber-950/30 px-3.5 py-2.5 text-xs text-amber-200">
                   Firebase Auth no está configurado (valores placeholder en
-                  <span className="font-mono"> src/config/integrations.ts</span>). Puedes continuar
-                  en modo invitado mientras tanto.
+                  <span className="font-mono"> src/config/integrations.ts</span>). El acceso al
+                  editor requiere iniciar sesión con una cuenta válida.
                 </p>
               )}
 
@@ -557,13 +557,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </form>
 
               <div className="mt-4 text-center">
-                <button
-                  type="button"
-                  onClick={onOpenEditorGuest}
-                  className="text-xs font-medium text-[#3B82F6] hover:text-blue-400 transition-colors"
-                >
-                  Continuar como invitado
-                </button>
+                <p className="text-xs text-[#94A3B8]">
+                  El acceso al editor requiere iniciar sesión o crear una cuenta nueva.
+                </p>
               </div>
             </div>
           </div>

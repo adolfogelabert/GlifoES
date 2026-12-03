@@ -138,6 +138,20 @@ export async function signOutUser(): Promise<void> {
 }
 
 /**
+ * Usuario autenticado actual (`auth.currentUser`) de forma síncrona tras
+ * cargar el SDK. Devuelve `null` si no hay sesión activa.
+ */
+export async function getCurrentUser(): Promise<AuthUser | null> {
+  try {
+    const { auth } = await getRuntime();
+    const u = auth.currentUser;
+    return u ? { uid: u.uid, email: u.email } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Observa el estado de sesión. Devuelve una función de cancelación.
  * Si Firebase no está configurado, informa de "sin sesión" y no observa nada.
  */
