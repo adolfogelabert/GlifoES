@@ -7,7 +7,7 @@
  */
 
 export const firebaseConfig = {
-  apiKey: 'AIzaSyAlRFJhx1tgtobCKnjlXmGSYZHgls_HQHY',
+  apiKey: 'AIzaSyAlRFJhx1tgtobCKnjlXmGSYZHglS_HQHY',
   authDomain: 'glifoes.firebaseapp.com',
   projectId: 'glifoes',
   storageBucket: 'glifoes.firebasestorage.app',
