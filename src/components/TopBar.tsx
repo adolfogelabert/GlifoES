@@ -216,16 +216,33 @@ export const TopBar: React.FC<TopBarProps> = ({
           )}
         </div>
 
-        {/* Primary Download .ttf CTA */}
-        <button
-          type="button"
-          onClick={onDownloadTtf}
-          disabled={isExporting}
-          className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3B82F6] active:bg-blue-700 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
-        >
-          <Download className="h-3.5 w-3.5" />
-          {isExporting ? 'Compilando...' : 'Descargar .ttf'}
-        </button>
+        {/* Primary Actions: Save Project + Download .ttf */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onSaveProject}
+            disabled={!userEmail || isSavingProject}
+            title={
+              userEmail
+                ? 'Guardar el proyecto de fuente en la nube (Firestore)'
+                : 'Inicia sesión para guardar en la nube'
+            }
+            className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/50 bg-[#0E201A] px-4 py-2 text-xs font-semibold text-emerald-200 hover:border-emerald-400 hover:bg-emerald-900/40 hover:text-white disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {isSavingProject ? 'Guardando...' : 'Guardar'}
+          </button>
+
+          <button
+            type="button"
+            onClick={onDownloadTtf}
+            disabled={isExporting}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#2563EB] px-4 py-2 text-xs font-semibold text-white hover:bg-[#3B82F6] active:bg-blue-700 disabled:opacity-50 transition-colors whitespace-nowrap shrink-0"
+          >
+            <Download className="h-3.5 w-3.5" />
+            {isExporting ? 'Compilando...' : 'Descargar .ttf'}
+          </button>
+        </div>
       </div>
 
       {/* Sub-Bar: Studio Navigation Tabs + Back to Landing + Auth Status */}
@@ -261,23 +278,6 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* Right: Cloud Projects + Back to Home + User Session */}
         <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onSaveProject}
-            disabled={!userEmail || isSavingProject}
-            title={
-              userEmail
-                ? 'Guardar la fuente actual en la nube'
-                : 'Inicia sesión para guardar en la nube'
-            }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#1E293B] bg-[#131A26] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-emerald-500/60 hover:text-white transition-colors whitespace-nowrap shrink-0 disabled:opacity-40 disabled:hover:border-[#1E293B] disabled:hover:text-slate-200"
-          >
-            <Save className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="hidden lg:inline">
-              {isSavingProject ? 'Guardando...' : 'Guardar en la nube'}
-            </span>
-          </button>
-
           <button
             type="button"
             onClick={onOpenProjects}

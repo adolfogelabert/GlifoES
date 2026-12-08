@@ -69,7 +69,7 @@ export const ProjectsPanel: React.FC<ProjectsPanelProps> = ({
                 Aún no tienes proyectos guardados en la nube.
               </p>
               <p className="mt-1 text-[11px] text-slate-500">
-                Usa el botón «Guardar en la nube» de la barra superior para guardar la fuente actual.
+                Usa el botón «Guardar» de la barra superior para guardar la fuente actual.
               </p>
             </div>
           ) : (
